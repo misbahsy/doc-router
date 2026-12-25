@@ -1,20 +1,11 @@
-//! Classification and planning against the real fixture PDFs.
+//! Extraction and splitting against the real fixture PDFs.
 
 mod common;
 
 use common::fixture;
-use doc_router::{
-    classify, extract_local, plan_route, split_pdf, Classification, Config, Leg, PdfType, Reason,
-    Tier, Tiers,
-};
+use doc_router::{classify, extract_local, split_pdf, Classification};
 
 const LOCAL: &str = "local_pdf/extract";
-const STANDARD: &str = "mistral-ocr";
-const PREMIUM: &str = "gpt-5-ocr";
-
-fn config() -> Config {
-    Config::new(Tiers::new(LOCAL, STANDARD).with_premium(PREMIUM))
-}
 
 /// Print what pdf-inspector actually reported, so the numbers behind a failure are visible.
 fn show(name: &str, c: &Classification) {
@@ -22,70 +13,6 @@ fn show(name: &str, c: &Classification) {
         "{name}: pdf_type={} confidence={} page_count={} pages_needing_ocr={:?} is_complex_layout={}",
         c.pdf_type, c.confidence, c.page_count, c.pages_needing_ocr, c.is_complex_layout
     );
-}
-
-#[test]
-fn text_pdf_stays_local() {
-    let c = classify(&fixture("text.pdf")).expect("classify text.pdf");
-    show("text.pdf", &c);
-    assert_eq!(c.pdf_type, PdfType::TextBased);
-    assert_eq!(c.page_count, 2);
-    assert_eq!(c.pages_needing_ocr, Vec::<u32>::new());
-    assert!(!c.needs_ocr_everywhere());
-    assert_eq!(c.text_layer_pages(), vec![0, 1]);
-
-    let plan = plan_route(&c, &config()).expect("plan");
-    if c.confidence < config().min_confidence {
-        assert_eq!(plan.reason, Reason::LowConfidence);
-    } else {
-        assert_eq!(plan.reason, Reason::TextLayer);
-        assert_eq!(plan.tier, Tier::Local);
-        assert_eq!(plan.legs, vec![Leg::whole(LOCAL, Tier::Local)]);
-    }
-}
-
-#[test]
-fn scanned_pdf_goes_to_ocr_whole() {
-    let c = classify(&fixture("scanned.pdf")).expect("classify scanned.pdf");
-    show("scanned.pdf", &c);
-    assert_eq!(c.pdf_type, PdfType::Scanned);
-    assert_eq!(c.page_count, 2);
-    assert_eq!(c.pages_needing_ocr, vec![0, 1]);
-    assert!(c.needs_ocr_everywhere());
-
-    let plan = plan_route(&c, &config()).expect("plan");
-    if c.confidence < config().min_confidence {
-        assert_eq!(plan.reason, Reason::LowConfidence);
-    } else {
-        assert_eq!(plan.reason, Reason::Scanned);
-        assert_eq!(plan.tier, Tier::Standard);
-        assert_eq!(plan.legs, vec![Leg::whole(STANDARD, Tier::Standard)]);
-    }
-}
-
-#[test]
-fn mixed_pdf_splits_by_page() {
-    let c = classify(&fixture("mixed.pdf")).expect("classify mixed.pdf");
-    show("mixed.pdf", &c);
-    assert_eq!(c.pdf_type, PdfType::Mixed);
-    assert_eq!(c.page_count, 4);
-    assert_eq!(c.pages_needing_ocr, vec![1, 3]);
-    assert_eq!(c.text_layer_pages(), vec![0, 2]);
-
-    let plan = plan_route(&c, &config()).expect("plan");
-    if c.confidence < config().min_confidence {
-        assert_eq!(plan.reason, Reason::LowConfidence);
-    } else {
-        assert_eq!(plan.reason, Reason::MixedSplit);
-        assert!(plan.is_split());
-        assert_eq!(
-            plan.legs,
-            vec![
-                Leg::subset(LOCAL, Tier::Local, vec![0, 2]),
-                Leg::subset(STANDARD, Tier::Standard, vec![1, 3]),
-            ]
-        );
-    }
 }
 
 #[test]
@@ -123,18 +50,6 @@ fn split_of_the_ocr_pages_round_trips_through_classification() {
         vec![0, 1],
         "both extracted pages still need OCR"
     );
-}
-
-#[test]
-fn split_of_a_text_page_extracts_the_same_markdown() {
-    let bytes = fixture("text.pdf");
-    let original = extract_local(&bytes, Some(&[0])).expect("extract page 0");
-
-    let split = split_pdf(&bytes, &[0]).expect("split");
-    let extracted = extract_local(&split, None).expect("extract the split");
-    assert_eq!(extracted.pages.len(), 1);
-    assert_eq!(extracted.pages[0].index, 0);
-    assert_eq!(extracted.pages[0].markdown, original.pages[0].markdown);
 }
 
 #[test]

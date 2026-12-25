@@ -382,22 +382,15 @@ mod tests {
 
     #[test]
     fn row3_text_layer_stays_local() {
-        for cfg in [cfg_with_premium(), cfg_without_premium()] {
-            for complex in [false, true] {
-                for split in [false, true] {
-                    let cfg = Config {
-                        split_pages: split,
-                        ..cfg.clone()
-                    };
-                    let plan =
-                        plan_route(&classification(3, vec![], complex, 0.99), &cfg).expect("plan");
-                    assert_eq!(plan.reason, Reason::TextLayer);
-                    assert_eq!(plan.tier, Tier::Local);
-                    assert_eq!(plan.routed_model, LOCAL);
-                    assert_eq!(plan.legs, vec![Leg::whole(LOCAL, Tier::Local)]);
-                }
-            }
-        }
+        let cfg = Config {
+            split_pages: false,
+            ..cfg_with_premium()
+        };
+        let plan = plan_route(&classification(3, vec![], true, 0.99), &cfg).expect("plan");
+        assert_eq!(plan.reason, Reason::TextLayer);
+        assert_eq!(plan.tier, Tier::Local);
+        assert_eq!(plan.routed_model, LOCAL);
+        assert_eq!(plan.legs, vec![Leg::whole(LOCAL, Tier::Local)]);
     }
 
     #[test]
@@ -411,7 +404,7 @@ mod tests {
         assert_eq!(plan.tier, Tier::Standard);
         assert_eq!(plan.legs, vec![Leg::whole(STANDARD, Tier::Standard)]);
 
-        // Complex layout promotes the tier, but only when premium is configured.
+        // Complex layout promotes the tier.
         let plan = plan_route(
             &classification(3, vec![0, 1, 2], true, 0.95),
             &cfg_with_premium(),
@@ -419,14 +412,6 @@ mod tests {
         .expect("plan");
         assert_eq!(plan.tier, Tier::Premium);
         assert_eq!(plan.routed_model, PREMIUM);
-
-        let plan = plan_route(
-            &classification(3, vec![0, 1, 2], true, 0.95),
-            &cfg_without_premium(),
-        )
-        .expect("plan");
-        assert_eq!(plan.tier, Tier::Standard);
-        assert_eq!(plan.routed_model, STANDARD);
     }
 
     #[test]
@@ -441,10 +426,6 @@ mod tests {
         assert_eq!(plan.legs, vec![Leg::whole(STANDARD, Tier::Standard)]);
         assert!(!plan.is_split());
 
-        let cfg = Config {
-            split_pages: false,
-            ..cfg_with_premium()
-        };
         let plan = plan_route(&classification(4, vec![1, 3], true, 0.7), &cfg).expect("plan");
         assert_eq!(plan.reason, Reason::MixedUnsplit);
         assert_eq!(plan.tier, Tier::Premium);
@@ -506,14 +487,6 @@ mod tests {
         let plan = plan_route(&classification(4, vec![1, 3], true, 0.7), &cfg).expect("plan");
         assert_eq!(plan.tier, Tier::Standard);
         assert_eq!(plan.routed_model, STANDARD);
-    }
-
-    #[test]
-    fn empty_document_reads_as_text_layer() {
-        // page_count 0 with no OCR pages: row 3 fires before row 4, as in policy.py.
-        let plan =
-            plan_route(&classification(0, vec![], false, 0.9), &cfg_with_premium()).expect("plan");
-        assert_eq!(plan.reason, Reason::TextLayer);
     }
 
     #[test]

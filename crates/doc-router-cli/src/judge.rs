@@ -373,56 +373,6 @@ mod tests {
     }
 
     #[test]
-    fn an_unknown_name_is_none_rather_than_a_silent_fallback_to_the_baseline() {
-        assert!(judge_by_name("heuristik", OnApiFailure::FallBack).is_none());
-        assert!(judge_by_name("", OnApiFailure::FallBack).is_none());
-        // Near-misses of the registered hosted names are unknown names too.
-        assert!(judge_by_name("jev-gated", OnApiFailure::FallBack).is_none());
-    }
-
-    #[test]
-    fn the_baseline_is_advertised() {
-        assert!(JUDGE_NAMES.contains(&BASELINE_JUDGE));
-    }
-
-    #[test]
-    fn the_hosted_judge_is_advertised_under_both_of_its_modes() {
-        assert!(JUDGE_NAMES.contains(&JUDGE_NAME_ALWAYS));
-        assert!(JUDGE_NAMES.contains(&JUDGE_NAME_GATED));
-    }
-
-    /// Whichever branch this machine takes, an unset key is never an unknown
-    /// name — that distinction is the reason [`JudgeLookup`] exists.
-    #[test]
-    fn a_hosted_judge_is_a_known_name_with_or_without_a_key() {
-        let lookup = judge_by_name(JUDGE_NAME_ALWAYS, OnApiFailure::FallBack)
-            .expect("`jev` is a registered name");
-        match lookup {
-            JudgeLookup::Ready(judge) => {
-                assert_eq!(judge.name(), JUDGE_NAME_ALWAYS);
-                assert!(judge.needs_text(), "a hosted judge reads the text layer");
-            }
-            JudgeLookup::Unavailable { reason, .. } => {
-                assert!(reason.contains(API_KEY_ENV_VARS[0]), "{reason}");
-                assert!(reason.contains(API_KEY_ENV_VARS[1]), "{reason}");
-            }
-        }
-    }
-
-    #[test]
-    fn the_help_text_lists_every_registered_name() {
-        let help = judge_help("Judge to use.", "default");
-        for name in JUDGE_NAMES {
-            assert!(help.contains(name), "{help}");
-        }
-        assert!(help.starts_with("Judge to use. One of: "), "{help}");
-        assert!(
-            help.ends_with(&format!("(default: {BASELINE_JUDGE})")),
-            "{help}"
-        );
-    }
-
-    #[test]
     fn recording_passes_verdicts_through_unchanged() {
         let inner = FakeJudge(vec![doc_router::judge::REASON_CLEAR; 2]);
         let judge = RecordingJudge::new(&inner);

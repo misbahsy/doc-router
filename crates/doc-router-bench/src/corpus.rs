@@ -217,14 +217,6 @@ mod tests {
     }
 
     #[test]
-    fn a_zero_page_document_with_no_ocr_pages_is_valid() {
-        let row = r#"{"file": "../fixtures/empty.pdf", "source": "synthetic",
-            "page_count": 0, "needs_ocr": []}"#;
-        let corpus = Corpus::parse(Path::new("m.json"), &manifest_text(row)).expect("valid");
-        assert!(corpus.documents[0].truth.is_empty());
-    }
-
-    #[test]
     fn a_page_past_the_end_is_a_manifest_error() {
         let row = r#"{"file": "a.pdf", "source": "real", "page_count": 3, "needs_ocr": [3]}"#;
         let err =

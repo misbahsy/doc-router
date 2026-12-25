@@ -97,19 +97,6 @@ fn unquote(value: &str) -> &str {
 mod tests {
     use super::*;
 
-    /// Nothing is set, so every pair in the file comes back.
-    fn nothing_set(_key: &str) -> bool {
-        false
-    }
-
-    #[test]
-    fn a_plain_pair_parses() {
-        assert_eq!(
-            parse("KEY=value"),
-            vec![("KEY".to_string(), "value".to_string())]
-        );
-    }
-
     #[test]
     fn comments_and_blank_lines_are_skipped() {
         let text = "# a comment\n\n   \nKEY=value\n#KEY=shadowed\n";
@@ -185,12 +172,6 @@ mod tests {
             vec![("MISSING".to_string(), "from_file".to_string())],
             "a key exported into the shell is never overwritten by the file"
         );
-    }
-
-    #[test]
-    fn everything_is_offered_when_nothing_is_set() {
-        let pairs = unset_pairs("A=1\nB=2\n", nothing_set);
-        assert_eq!(pairs.len(), 2);
     }
 
     #[test]

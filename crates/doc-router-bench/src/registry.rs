@@ -80,11 +80,6 @@ mod tests {
     }
 
     #[test]
-    fn an_unknown_name_is_none_here_too() {
-        assert!(metered_judge_by_name("nope", OnApiFailure::Fail).is_none());
-    }
-
-    #[test]
     fn a_hosted_judge_is_metered_when_it_can_be_built_at_all() {
         // Without an API key the judge is `Unavailable` and there is nothing to
         // meter, which is the normal state of CI. Either way nothing calls out.

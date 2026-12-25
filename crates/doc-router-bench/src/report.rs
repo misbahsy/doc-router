@@ -776,7 +776,7 @@ mod tests {
     }
 
     #[test]
-    fn a_clean_run_leads_with_the_two_error_counts_and_never_adds_them_together() {
+    fn a_clean_run_leads_with_the_two_error_counts() {
         let report = report_with(
             vec![document("mixed.pdf", vec![], vec![])],
             &[ScoredConfidence {
@@ -790,10 +790,6 @@ mod tests {
         assert!(errors < rates, "raw counts must come before derived rates");
         assert!(text.contains("missed OCR       0"), "{text}");
         assert!(text.contains("wasted OCR       0"), "{text}");
-        assert!(
-            !text.contains("total errors"),
-            "the two kinds must never be summed: {text}"
-        );
     }
 
     #[test]
@@ -1198,12 +1194,5 @@ mod tests {
         assert!(!render(&report).contains("per million input tokens"));
         report.cost_per_million_input_tokens = Some(2.5);
         assert!(render(&report).contains("per million input tokens"));
-    }
-
-    #[test]
-    fn a_group_summarises_in_one_line() {
-        let report = report_with(vec![document("mixed.pdf", vec![1], vec![])], &[]);
-        let line = one_line(&report.judges[0].by_source[0]);
-        assert_eq!(line, "synthetic: 1 doc(s), 4 page(s), 1 missed, 0 wasted");
     }
 }

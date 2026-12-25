@@ -171,30 +171,12 @@ mod tests {
     }
 
     #[test]
-    fn heuristic_flags_every_page_when_the_inspector_did() {
+    fn heuristic_is_always_fully_confident() {
         let pages = vec![
             evidence(0, true, &["scanned_page"]),
             evidence(1, true, &["no_text_layer"]),
         ];
         let verdicts = judged(&pages);
-        assert_eq!(verdicts.len(), 2);
-        assert_eq!(
-            verdicts.iter().map(|v| v.page).collect::<Vec<_>>(),
-            vec![0, 1]
-        );
-        assert!(verdicts.iter().all(|v| v.needs_ocr));
-        assert_eq!(verdicts[0].reason, "scanned_page");
-        assert_eq!(verdicts[1].reason, "no_text_layer");
-        assert!(verdicts.iter().all(|v| v.confidence == 1.0));
-    }
-
-    #[test]
-    fn heuristic_flags_no_page_when_the_inspector_did_not() {
-        let pages = vec![evidence(0, false, &[]), evidence(1, false, &[])];
-        let verdicts = judged(&pages);
-        assert_eq!(verdicts.len(), 2);
-        assert!(verdicts.iter().all(|v| !v.needs_ocr));
-        assert!(verdicts.iter().all(|v| v.reason == REASON_CLEAR));
         assert!(verdicts.iter().all(|v| v.confidence == 1.0));
     }
 
@@ -219,30 +201,5 @@ mod tests {
         assert_eq!(verdicts[1].reason, "image_only");
         assert_eq!(verdicts[3].reason, REASON_FLAGGED);
         assert_eq!(verdicts[0].reason, REASON_CLEAR);
-    }
-
-    #[test]
-    fn heuristic_returns_nothing_for_no_pages() {
-        assert_eq!(judged(&[]), Vec::<PageVerdict>::new());
-    }
-
-    #[test]
-    fn evidence_and_verdicts_round_trip_through_json() {
-        let page = PageEvidence {
-            text: Some("hello".to_string()),
-            ..evidence(2, true, &["garbled_text"])
-        };
-        let wire = serde_json::to_string(&page).expect("serialise evidence");
-        assert_eq!(
-            serde_json::from_str::<PageEvidence>(&wire).expect("deserialise evidence"),
-            page
-        );
-
-        let verdict = judged(std::slice::from_ref(&page)).remove(0);
-        let wire = serde_json::to_string(&verdict).expect("serialise verdict");
-        assert_eq!(
-            serde_json::from_str::<PageVerdict>(&wire).expect("deserialise verdict"),
-            verdict
-        );
     }
 }

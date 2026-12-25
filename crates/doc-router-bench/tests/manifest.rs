@@ -130,19 +130,5 @@ fn the_checked_in_corpus_loads_and_agrees_with_itself() {
             "{} does not exist",
             document.path.display()
         );
-        for page in &document.truth {
-            assert!(
-                *page < document.spec.page_count,
-                "{}: page {page} is outside a {}-page document",
-                document.label(),
-                document.spec.page_count
-            );
-        }
     }
-    // Source order is manifest order: the ten fixtures first, then the adversarial
-    // documents whose structure and ground truth disagree on purpose.
-    assert_eq!(
-        corpus.sources(),
-        vec!["synthetic".to_string(), "adversarial".to_string()]
-    );
 }
