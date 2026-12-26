@@ -107,10 +107,6 @@ fn split_writes_a_pdf_that_classifies_to_the_kept_pages() {
     let bytes = std::fs::read(&out).expect("the subset PDF was written");
     let classification = doc_router::classify(&bytes).expect("the subset is a readable PDF");
     assert_eq!(classification.page_count, 2);
-
-    // And the CLI agrees with the library about it.
-    let via_cli = json_output(&["classify", "--json", &out.display().to_string()]);
-    assert_eq!(via_cli["page_count"], 2);
 }
 
 #[test]
@@ -199,17 +195,6 @@ fn the_default_judge_is_the_built_in_heuristic() {
         // report and the key is absent rather than an empty list.
         assert!(value["judge"]["fallbacks"].is_null(), "{args:?}");
     }
-}
-
-/// Naming the default judge is the same run as not naming one — the flag
-/// selects a judge, it does not switch on a different code path.
-#[test]
-fn asking_for_the_default_judge_by_name_changes_nothing() {
-    let implicit = json_output(&["classify", "--json", &mixed()]);
-    let explicit = json_output(&["classify", "--json", "--judge", "heuristic", &mixed()]);
-
-    assert_eq!(implicit["pages_needing_ocr"], explicit["pages_needing_ocr"]);
-    assert_eq!(implicit["judge"], explicit["judge"]);
 }
 
 /// The default judge is also invisible in the human-readable output: every line

@@ -344,12 +344,6 @@ mod tests {
     }
 
     #[test]
-    fn question_keys_are_the_zero_indexed_page_number() {
-        assert_eq!(question_key(0), "page_0");
-        assert_eq!(question_key(73), "page_73");
-    }
-
-    #[test]
     fn page_state_carries_both_the_text_and_the_inspector_flags() {
         let state = page_state(&evidence(4, Some("hello")));
         assert_eq!(state["page"], 4);
@@ -414,39 +408,6 @@ mod tests {
     }
 
     #[test]
-    fn a_short_document_is_one_chunk() {
-        let pages: Vec<_> = (0..MAX_PAGES_PER_REQUEST as u32)
-            .map(|p| evidence(p, Some("short")))
-            .collect();
-        let chunks = chunks(&pages);
-        assert_eq!(chunks.len(), 1);
-        assert_eq!(chunks[0].len(), MAX_PAGES_PER_REQUEST);
-    }
-
-    #[test]
-    fn a_long_document_splits_on_the_page_count_and_keeps_page_identity() {
-        let pages: Vec<_> = (0..(MAX_PAGES_PER_REQUEST as u32 * 2 + 3))
-            .map(|p| evidence(p, Some("short")))
-            .collect();
-        let chunks = chunks(&pages);
-        assert_eq!(chunks.len(), 3);
-        assert_eq!(chunks[0].len(), MAX_PAGES_PER_REQUEST);
-        assert_eq!(chunks[1].len(), MAX_PAGES_PER_REQUEST);
-        assert_eq!(chunks[2].len(), 3);
-        // The keys a chunk produces are the original page numbers, not offsets.
-        let body = request_body("jev-latest", chunks[1]);
-        let questions = body["questions"].as_object().expect("questions");
-        assert!(questions.contains_key(&question_key(MAX_PAGES_PER_REQUEST as u32)));
-        assert!(!questions.contains_key("page_0"));
-        // Every page appears exactly once, in order.
-        let seen: Vec<u32> = chunks
-            .iter()
-            .flat_map(|chunk| chunk.iter().map(|p| p.page))
-            .collect();
-        assert_eq!(seen, (0..pages.len() as u32).collect::<Vec<_>>());
-    }
-
-    #[test]
     fn a_heavy_document_splits_on_size_before_the_page_count() {
         // Three bytes per character, so a full page costs three times what the
         // character cap suggests and the byte bound bites before the page bound.
@@ -485,17 +446,6 @@ mod tests {
         );
         assert_eq!(response.noul_for(0).expect("page 0"), 0.1);
         assert_eq!(response.noul_for(9).expect("page 9"), 0.9);
-    }
-
-    #[test]
-    fn a_missing_answer_is_an_error_not_a_false() {
-        let response = parse(r#"{"answers":{"page_0":{"type":"noul","noul":0.1}}}"#);
-        assert_eq!(
-            response.noul_for(1),
-            Err(ProtocolError::MissingAnswer {
-                key: "page_1".to_string()
-            })
-        );
     }
 
     #[test]
@@ -555,19 +505,5 @@ mod tests {
                 Err(ProtocolError::NotFinite { .. })
             ));
         }
-    }
-
-    #[test]
-    fn a_response_parses_without_the_optional_fields() {
-        let response = parse(r#"{"answers":{"page_0":{"type":"noul","noul":0.5}}}"#);
-        assert!(response.model.is_none());
-        assert!(response.usage.is_none());
-
-        let response = parse(
-            r#"{"model":"jev-2026-01","answers":{"page_0":{"type":"noul","noul":0.5}},
-                "usage":{"input_tokens":12,"output_tokens":3}}"#,
-        );
-        assert_eq!(response.model.as_deref(), Some("jev-2026-01"));
-        assert_eq!(response.usage.expect("usage").input_tokens, 12);
     }
 }

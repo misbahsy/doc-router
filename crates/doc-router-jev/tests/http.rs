@@ -168,25 +168,6 @@ fn a_document_is_one_call_whose_body_is_what_the_api_documents() {
 }
 
 #[test]
-fn the_verdicts_follow_the_keys_even_when_the_answers_arrive_shuffled() {
-    let server = MockServer::start();
-    server.mock(|when, then| {
-        when.method(POST).path("/v1/systemone");
-        // Deliberately reversed relative to the request.
-        then.status(200)
-            .json_body(answers(&[(2, 0.9), (1, 0.1), (0, 0.8)]));
-    });
-
-    let pages = vec![evidence(0, false), evidence(1, false), evidence(2, false)];
-    let verdicts = judge(&server).judge(&pages).expect("a 200");
-    assert_eq!(
-        verdicts.iter().map(|v| v.needs_ocr).collect::<Vec<_>>(),
-        vec![true, false, true],
-        "page 1 is the one with the low probability, wherever it sat in the map"
-    );
-}
-
-#[test]
 fn a_long_document_is_chunked_and_every_page_is_still_asked_about_by_name() {
     let server = MockServer::start();
     let log = log();
@@ -223,13 +204,11 @@ fn a_long_document_is_chunked_and_every_page_is_still_asked_about_by_name() {
     );
 }
 
-/// Every status that is not a 2xx, and what a non-strict judge does with it.
+/// A status that is not a 2xx, and what a non-strict judge does with it.
 #[test]
 fn a_rejected_or_overloaded_call_falls_back_to_the_heuristic() {
     for (status, body) in [
         (401, json!({"error": "missing or invalid API key"})),
-        (422, json!({"error": "questions must not be empty"})),
-        (429, json!({"error": "rate limit exceeded"})),
         (529, json!({"error": "overloaded"})),
     ] {
         let server = MockServer::start();

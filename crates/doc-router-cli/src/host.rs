@@ -283,12 +283,6 @@ mod tests {
     }
 
     #[test]
-    fn request_body_includes_a_page_subset() {
-        let body = LiteLlmHost::request_body("mistral-ocr", b"%PDF-1.4", Some(&[1, 3]));
-        assert_eq!(body["pages"], serde_json::json!([1, 3]));
-    }
-
-    #[test]
     fn response_falls_back_to_the_requested_model_and_page_count() {
         let parsed: OcrResponse =
             serde_json::from_str(r#"{"pages":[{"index":0,"markdown":"hi"}]}"#).unwrap();

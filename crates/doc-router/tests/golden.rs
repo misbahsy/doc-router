@@ -3,9 +3,8 @@
 //! Each `tests/golden/*.json` file started as a recording of the Python
 //! implementation (see `tests/golden/generate.py`). This test re-runs the Rust
 //! classifier, local extractor and policy over the same fixture bytes and
-//! asserts the results still agree. The goldens are optional: when the
-//! directory is missing or empty the test prints a note and passes, so a fresh
-//! checkout without a generated corpus is not a failure.
+//! asserts the results still agree. The goldens are committed, so a missing or
+//! empty directory is a failure.
 //!
 //! These are **no longer pure Python parity**. They are a Rust-owned corpus,
 //! and a golden may carry a `"_divergence"` key: a prose note saying that this
@@ -192,24 +191,6 @@ fn check_plans(name: &str, golden: &Value, classification: &doc_router::Classifi
         let actual = serde_json::to_value(&plan).unwrap_or_else(|e| panic!("{label}: {e}"));
         let expected = &entry["plan"];
 
-        // Compare the parts individually first: the messages are far more
-        // useful than a whole-object diff when something drifts.
-        assert_eq!(
-            actual["reason"], expected["reason"],
-            "{label}: reason (config {config_json})"
-        );
-        assert_eq!(
-            actual["tier"], expected["tier"],
-            "{label}: tier (config {config_json})"
-        );
-        assert_eq!(
-            actual["routed_model"], expected["routed_model"],
-            "{label}: routed_model (config {config_json})"
-        );
-        assert_eq!(
-            actual["legs"], expected["legs"],
-            "{label}: legs (config {config_json})"
-        );
         assert_eq!(actual, *expected, "{label}: plan (config {config_json})");
     }
 }
@@ -217,13 +198,11 @@ fn check_plans(name: &str, golden: &Value, classification: &doc_router::Classifi
 #[test]
 fn goldens_match_the_python_reference() {
     let files = golden_files();
-    if files.is_empty() {
-        println!(
-            "note: no goldens found under tests/golden/*.json - skipping parity checks. \
-             Regenerate them with `python3 tests/golden/generate.py`."
-        );
-        return;
-    }
+    assert!(
+        !files.is_empty(),
+        "no goldens found under tests/golden/*.json; regenerate them with \
+         `python3 tests/golden/generate.py`"
+    );
 
     for path in &files {
         let name = path

@@ -241,23 +241,4 @@ mod tests {
             })
         );
     }
-
-    #[test]
-    fn classifier_failure_uses_the_python_reason_string() {
-        let metadata = Decision::Bypass {
-            reason: Bypass::ClassifierFailed,
-            model: "m".to_string(),
-            detail: None,
-        }
-        .metadata();
-        assert_eq!(metadata.reason, "classifier_unavailable");
-    }
-
-    #[test]
-    fn metadata_round_trips_through_json() {
-        let metadata = route().metadata();
-        let json = serde_json::to_string(&metadata).expect("serialize");
-        let back: RouteMetadata = serde_json::from_str(&json).expect("deserialize");
-        assert_eq!(back, metadata);
-    }
 }

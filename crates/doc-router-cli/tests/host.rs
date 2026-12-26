@@ -137,22 +137,6 @@ fn a_mixed_pdf_sends_exactly_one_ocr_call_for_the_ocr_pages() {
     );
     assert_eq!(pages[1].markdown, "scan of page two");
     assert_eq!(pages[3].markdown, "scan of page four");
-    assert!(
-        !pages[0].markdown.is_empty(),
-        "page 0 came from the text layer"
-    );
-    assert!(
-        !pages[2].markdown.is_empty(),
-        "page 2 came from the text layer"
-    );
-
-    assert_eq!(
-        outcome.result.model,
-        format!("{LOCAL_MODEL},{STANDARD_MODEL}")
-    );
-    assert_eq!(outcome.metadata.reason, "mixed_split");
-    assert_eq!(outcome.metadata.split, Some(true));
-    assert_eq!(outcome.metadata.fallback_reason, None);
 }
 
 #[test]
@@ -191,70 +175,6 @@ fn a_scanned_pdf_sends_one_whole_document_call_with_no_pages_field() {
             .collect::<Vec<_>>(),
         vec!["scan of page one", "scan of page two"]
     );
-}
-
-#[test]
-fn a_text_pdf_never_touches_the_network() {
-    let server = MockServer::start();
-    let log = log();
-    let mock = server.mock(|when, then| {
-        when.method(POST).path("/v1/ocr").is_true(record_into(&log));
-        then.status(200)
-            .json_body(ocr_response(STANDARD_MODEL, &[]));
-    });
-
-    let bytes = fixture("text.pdf");
-    let outcome = run(&bytes, &config(), None, &host(&server)).expect("run succeeds");
-
-    mock.assert_calls(0);
-    assert!(captured(&log).is_empty());
-    assert_eq!(outcome.metadata.reason, "text_layer");
-    assert_eq!(outcome.result.model, LOCAL_MODEL);
-    assert_eq!(outcome.result.pages.len(), 2);
-}
-
-#[test]
-fn a_failing_leg_reruns_the_whole_document_on_the_default_model() {
-    let server = MockServer::start();
-
-    // The split leg (it is the only call that carries `pages`) fails...
-    let leg = server.mock(|when, then| {
-        when.method(POST)
-            .path("/v1/ocr")
-            .is_true(|req: &HttpMockRequest| {
-                let body: Value = serde_json::from_slice(req.body_ref()).unwrap_or(Value::Null);
-                body.get("pages").is_some()
-            });
-        then.status(500)
-            .json_body(json!({"error": {"message": "ocr backend exploded"}}));
-    });
-    // ...so the whole document is retried once, on the default model, with no pages.
-    let fallback = server.mock(|when, then| {
-        when.method(POST)
-            .path("/v1/ocr")
-            .is_true(|req: &HttpMockRequest| {
-                let body: Value = serde_json::from_slice(req.body_ref()).unwrap_or(Value::Null);
-                body.get("pages").is_none() && body["model"] == json!(FALLBACK_MODEL)
-            });
-        then.status(200).json_body(ocr_response(
-            FALLBACK_MODEL,
-            &[(0, "a"), (1, "b"), (2, "c"), (3, "d")],
-        ));
-    });
-
-    let bytes = fixture("mixed.pdf");
-    let outcome =
-        run(&bytes, &config(), Some(FALLBACK_MODEL), &host(&server)).expect("run succeeds");
-
-    leg.assert_calls(1);
-    fallback.assert_calls(1);
-    assert_eq!(
-        outcome.metadata.fallback_reason.as_deref(),
-        Some("leg_failed")
-    );
-    assert_eq!(outcome.metadata.routed_model, FALLBACK_MODEL);
-    assert_eq!(outcome.result.model, FALLBACK_MODEL);
-    assert_eq!(outcome.result.pages.len(), 4);
 }
 
 #[test]

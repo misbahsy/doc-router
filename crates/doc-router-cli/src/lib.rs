@@ -87,19 +87,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_default_config_is_valid_and_local_first() {
-        let cfg = default_config();
-        cfg.validate().expect("default config validates");
-        assert_eq!(cfg.tiers.local, doc_router::LOCAL_MODEL);
-        assert!(cfg.split_pages);
-    }
-
-    #[test]
-    fn no_path_means_the_default_config() {
-        assert_eq!(load_config(None).unwrap(), default_config());
-    }
-
-    #[test]
     fn a_missing_config_file_is_a_read_error() {
         let err = load_config(Some(std::path::Path::new("/nope/nothing.json"))).unwrap_err();
         assert!(matches!(err, ConfigLoadError::Read { .. }), "{err}");

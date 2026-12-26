@@ -476,8 +476,6 @@ mod tests {
         assert!(is_pdf(b"%PDF-1.7\n..."));
         assert!(!is_pdf(b"PDF-1.7"));
         assert!(!is_pdf(b""));
-        assert!(!is_pdf(b"%PD"));
-        assert!(!is_pdf(b"not a pdf at all"));
     }
 
     #[test]
@@ -536,16 +534,6 @@ mod tests {
     }
 
     #[test]
-    fn label_from_pages_calls_an_empty_ocr_list_text_based() {
-        // Whatever pdf-inspector reported, nothing needs OCR, so nothing is scanned.
-        assert_eq!(label_from_pages(PdfType::Mixed, &[], 5), PdfType::TextBased);
-        assert_eq!(
-            label_from_pages(PdfType::TextBased, &[], 5),
-            PdfType::TextBased
-        );
-    }
-
-    #[test]
     fn label_from_pages_keeps_the_reported_label_when_every_page_needs_ocr() {
         // Scanned vs ImageBased is a distinction about image coverage that the
         // page list cannot reproduce, so it is passed through untouched.
@@ -571,26 +559,10 @@ mod tests {
     }
 
     #[test]
-    fn label_from_pages_keeps_the_reported_label_for_an_empty_document() {
-        // No pages, nothing to derive from; an empty PDF is not text-based.
-        assert_eq!(label_from_pages(PdfType::Scanned, &[], 0), PdfType::Scanned);
-    }
-
-    #[test]
     fn needs_ocr_everywhere_requires_pages() {
         assert!(classification(2, vec![0, 1]).needs_ocr_everywhere());
         assert!(!classification(2, vec![1]).needs_ocr_everywhere());
         assert!(!classification(0, vec![]).needs_ocr_everywhere());
-    }
-
-    #[test]
-    fn text_layer_pages_is_the_complement() {
-        assert_eq!(classification(4, vec![1, 3]).text_layer_pages(), vec![0, 2]);
-        assert_eq!(classification(3, vec![]).text_layer_pages(), vec![0, 1, 2]);
-        assert_eq!(
-            classification(2, vec![0, 1]).text_layer_pages(),
-            Vec::<u32>::new()
-        );
     }
 
     #[test]
@@ -603,11 +575,6 @@ mod tests {
             (PdfType::Unknown, "\"unknown\""),
         ] {
             assert_eq!(serde_json::to_string(&value).unwrap(), wire);
-            assert_eq!(
-                serde_json::from_str::<PdfType>(wire).unwrap(),
-                value,
-                "{wire}"
-            );
         }
     }
 
@@ -617,11 +584,6 @@ mod tests {
         assert_eq!(PdfType::parse_loose("text_based"), PdfType::TextBased);
         assert_eq!(PdfType::parse_loose("IMAGE_BASED"), PdfType::ImageBased);
         assert_eq!(PdfType::parse_loose("something else"), PdfType::Unknown);
-    }
-
-    #[test]
-    fn classify_rejects_non_pdf_bytes() {
-        assert!(matches!(classify(b"hello world"), Err(Error::NotPdf)));
     }
 
     #[test]

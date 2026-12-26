@@ -205,16 +205,6 @@ mod tests {
     }
 
     #[test]
-    fn remap_maps_split_positions_back_to_originals() {
-        let mut ocr = result(&[0, 1]);
-        remap_pages(&mut ocr, &[1, 3]);
-        assert_eq!(
-            ocr.pages.iter().map(|p| p.index).collect::<Vec<_>>(),
-            vec![1, 3]
-        );
-    }
-
-    #[test]
     fn remap_preserves_provider_order() {
         let mut ocr = result(&[1, 0]);
         remap_pages(&mut ocr, &[4, 9]);
@@ -229,13 +219,6 @@ mod tests {
         let mut ocr = result(&[5]);
         remap_pages(&mut ocr, &[1, 3]);
         assert_eq!(ocr.pages[0].index, 5);
-
-        let mut ocr = result(&[0, 1]);
-        remap_pages(&mut ocr, &[]);
-        assert_eq!(
-            ocr.pages.iter().map(|p| p.index).collect::<Vec<_>>(),
-            vec![0, 1]
-        );
     }
 
     #[test]

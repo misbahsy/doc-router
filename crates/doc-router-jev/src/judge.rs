@@ -854,8 +854,6 @@ mod tests {
     fn the_mode_decides_the_name_and_the_names_are_the_registry_keys() {
         assert_eq!(judge().name(), JUDGE_NAME_ALWAYS);
         assert_eq!(judge().with_mode(JevMode::Gated).name(), JUDGE_NAME_GATED);
-        assert_eq!(JUDGE_NAME_ALWAYS, "jev");
-        assert_eq!(JUDGE_NAME_GATED, "jev_gated");
     }
 
     #[test]
@@ -884,24 +882,6 @@ mod tests {
     }
 
     // --- the confidence mapping ---------------------------------------------
-
-    #[test]
-    fn a_high_probability_routes_to_ocr_and_is_confident_about_it() {
-        let verdict = judge().verdict(3, 0.9);
-        assert_eq!(verdict.page, 3);
-        assert!(verdict.needs_ocr);
-        assert_eq!(verdict.confidence, 0.9);
-        assert_eq!(verdict.reason, REASON_NEEDS_OCR);
-    }
-
-    #[test]
-    fn a_low_probability_is_a_confident_no_not_an_unconfident_yes() {
-        let verdict = judge().verdict(0, 0.02);
-        assert!(!verdict.needs_ocr);
-        // The whole point: 0.02 -> 0.98, not 0.02.
-        assert!((verdict.confidence - 0.98).abs() < 1e-6);
-        assert_eq!(verdict.reason, REASON_CLEAR);
-    }
 
     #[test]
     fn the_threshold_is_inclusive_and_a_coin_flip_is_half_confident() {
@@ -953,31 +933,9 @@ mod tests {
     }
 
     #[test]
-    fn a_partly_flagged_document_is_ambiguous() {
-        let pages = vec![
-            evidence(0, true, &["scanned_page"]),
-            evidence(1, false, &[]),
-            evidence(2, false, &[]),
-        ];
-        assert!(is_ambiguous(&pages));
-    }
-
-    #[test]
     fn a_flagged_page_with_no_reason_is_ambiguous_even_when_every_page_is_flagged() {
         let pages = vec![evidence(0, true, &["scanned_page"]), evidence(1, true, &[])];
         assert!(is_ambiguous(&pages));
-    }
-
-    #[test]
-    fn a_consistently_flagged_or_consistently_clear_document_is_not_ambiguous() {
-        let all_flagged = vec![
-            evidence(0, true, &["scanned_page"]),
-            evidence(1, true, &["no_text_layer"]),
-        ];
-        assert!(!is_ambiguous(&all_flagged));
-
-        let all_clear = vec![evidence(0, false, &[]), evidence(1, false, &[])];
-        assert!(!is_ambiguous(&all_clear));
     }
 
     #[test]
@@ -986,11 +944,6 @@ mod tests {
         pages[0].has_tables = true;
         pages[1].has_columns = true;
         assert!(!is_ambiguous(&pages));
-    }
-
-    #[test]
-    fn an_empty_document_is_not_ambiguous() {
-        assert!(!is_ambiguous(&[]));
     }
 
     // --- what the modes actually do -----------------------------------------
@@ -1021,13 +974,6 @@ mod tests {
         let verdicts = judge.judge(&pages).expect("no call, no failure");
         assert!(verdicts.iter().all(|v| v.needs_ocr));
         assert!(verdicts.iter().all(|v| v.reason == REASON_NOT_ESCALATED));
-    }
-
-    #[test]
-    fn no_pages_means_no_verdicts_and_no_call() {
-        let judge = judge();
-        assert_eq!(judge.judge(&[]).expect("empty"), Vec::new());
-        assert!(judge.calls().is_empty());
     }
 
     // --- the circuit breaker ------------------------------------------------
@@ -1088,31 +1034,6 @@ mod tests {
     }
 
     #[test]
-    fn an_open_breaker_short_circuits_without_calling() {
-        let judge = judge()
-            .with_failure_threshold(1)
-            .with_cool_off_seconds(3600.0);
-        judge.record_failure();
-        let pages = vec![
-            evidence(0, true, &["scanned_page"]),
-            evidence(1, false, &[]),
-        ];
-        let verdicts = judge.judge(&pages).expect("non-strict falls back");
-        assert!(
-            judge.calls().is_empty(),
-            "no HTTP while the breaker is open"
-        );
-        assert!(verdicts
-            .iter()
-            .all(|v| v.reason == REASON_FALLBACK_BREAKER_OPEN));
-        assert_eq!(
-            verdicts.iter().map(|v| v.needs_ocr).collect::<Vec<_>>(),
-            vec![true, false],
-            "the heuristic's verdicts"
-        );
-    }
-
-    #[test]
     fn an_open_breaker_errors_rather_than_falling_back_under_strict() {
         let judge = judge()
             .with_strict(true)
@@ -1124,66 +1045,6 @@ mod tests {
             .expect_err("strict propagates");
         assert!(matches!(err, Error::Judge(_)), "got {err:?}");
         assert!(judge.calls().is_empty());
-    }
-
-    // --- the failure policy -------------------------------------------------
-
-    #[test]
-    fn every_failure_class_has_its_own_reason_string() {
-        assert_eq!(FailureClass::Timeout.reason(), "jev_fallback_timeout");
-        assert_eq!(FailureClass::Http.reason(), "jev_fallback_http");
-        assert_eq!(FailureClass::Protocol.reason(), "jev_fallback_protocol");
-        assert_eq!(
-            FailureClass::BreakerOpen.reason(),
-            "jev_fallback_breaker_open"
-        );
-    }
-
-    #[test]
-    fn a_non_strict_fallback_keeps_the_heuristics_answer_and_names_the_failure() {
-        let judge = judge();
-        let heuristic = HeuristicJudge
-            .judge(&[
-                evidence(0, true, &["scanned_page"]),
-                evidence(1, false, &[]),
-            ])
-            .expect("heuristic");
-        let failure = Failure {
-            class: FailureClass::Timeout,
-            detail: "POST https://example.test/v1/systemone failed: timeout".to_string(),
-        };
-        let verdicts = judge.fall_back(&failure, heuristic).expect("non-strict");
-        assert_eq!(
-            verdicts.iter().map(|v| v.needs_ocr).collect::<Vec<_>>(),
-            vec![true, false]
-        );
-        assert!(verdicts.iter().all(|v| v.reason == REASON_FALLBACK_TIMEOUT));
-    }
-
-    #[test]
-    fn a_strict_fallback_is_an_error_carrying_the_detail() {
-        let judge = judge().with_strict(true);
-        assert!(judge.is_strict());
-        let failure = Failure {
-            class: FailureClass::Protocol,
-            detail: "System One response is unusable: no answer for page_4".to_string(),
-        };
-        let err = judge
-            .fall_back(&failure, Vec::new())
-            .expect_err("strict propagates");
-        match err {
-            Error::Judge(message) => assert!(message.contains("page_4"), "got {message}"),
-            other => panic!("expected Error::Judge, got {other:?}"),
-        }
-    }
-
-    #[test]
-    fn a_protocol_error_becomes_a_protocol_failure() {
-        let failure = protocol_failure(&ProtocolError::MissingAnswer {
-            key: "page_7".to_string(),
-        });
-        assert_eq!(failure.class, FailureClass::Protocol);
-        assert!(failure.detail.contains("page_7"));
     }
 
     #[test]

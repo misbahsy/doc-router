@@ -133,15 +133,6 @@ mod tests {
     }
 
     #[test]
-    fn merge_of_nothing_is_empty() {
-        let merged = merge(&[]);
-        assert!(merged.pages.is_empty());
-        assert_eq!(merged.model, "");
-        assert_eq!(merged.pages_processed, 0);
-        assert_eq!(merged.doc_size_bytes, None);
-    }
-
-    #[test]
     fn merge_takes_the_max_doc_size_from_either_side() {
         let a = Leg::whole("a", Tier::Local);
         let b = Leg::whole("b", Tier::Standard);

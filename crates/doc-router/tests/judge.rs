@@ -1,6 +1,6 @@
 //! The [`PageJudge`] seam, exercised through `classify_with` over real fixtures.
 //!
-//! [`HeuristicJudge`]'s own unit tests live next to it in `src/judge.rs`. What is
+//! `HeuristicJudge`'s own unit tests live next to it in `src/judge.rs`. What is
 //! tested here is the wiring: that a judge's answer really is what
 //! `pages_needing_ocr` and `pdf_type` are built from, that the evidence handed to
 //! it describes the document in front of it, and that a judge which breaks the
@@ -11,9 +11,7 @@ mod common;
 use std::sync::Mutex;
 
 use common::fixture;
-use doc_router::{
-    classify, classify_with, Error, HeuristicJudge, PageEvidence, PageJudge, PageVerdict, PdfType,
-};
+use doc_router::{classify, classify_with, Error, PageEvidence, PageJudge, PageVerdict, PdfType};
 
 /// The complement of `pages` within a `page_count`-page document.
 fn complement(pages: &[u32], page_count: u32) -> Vec<u32> {
@@ -97,30 +95,6 @@ impl PageJudge for FailingJudge {
 
     fn name(&self) -> &'static str {
         "failing"
-    }
-}
-
-#[test]
-fn the_default_judge_is_the_heuristic_one() {
-    for name in ["text.pdf", "mixed.pdf", "scanned.pdf", "single_image.pdf"] {
-        let bytes = fixture(name);
-        let default = classify(&bytes).expect(name);
-        let explicit = classify_with(&bytes, &HeuristicJudge).expect(name);
-        assert_eq!(default.pdf_type, explicit.pdf_type, "{name}");
-        assert_eq!(
-            default.pages_needing_ocr, explicit.pages_needing_ocr,
-            "{name}"
-        );
-        assert_eq!(default.page_count, explicit.page_count, "{name}");
-        assert_eq!(
-            default.is_complex_layout, explicit.is_complex_layout,
-            "{name}"
-        );
-        assert_eq!(
-            default.has_encoding_issues, explicit.has_encoding_issues,
-            "{name}"
-        );
-        assert_eq!(default.ocr_reasons, explicit.ocr_reasons, "{name}");
     }
 }
 

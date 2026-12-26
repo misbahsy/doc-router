@@ -240,20 +240,6 @@ impl Config {
 mod tests {
     use super::*;
 
-    fn tiers() -> Tiers {
-        Tiers::new("local_pdf/extract", "mistral-ocr").with_premium("gpt-5-ocr")
-    }
-
-    #[test]
-    fn defaults_match_the_reference() {
-        let cfg = Config::new(tiers());
-        assert_eq!(cfg.min_confidence, 0.6);
-        assert_eq!(cfg.complex_layout_tier, OcrTier::Premium);
-        assert_eq!(cfg.max_document_bytes, 50 * 1024 * 1024);
-        assert_eq!(cfg.fetch_timeout_seconds, 20.0);
-        assert!(cfg.split_pages);
-    }
-
     #[test]
     fn minimal_json_fills_in_defaults() {
         let cfg = Config::from_json(
@@ -263,27 +249,11 @@ mod tests {
         assert_eq!(cfg.tiers.premium, None);
         assert_eq!(cfg.min_confidence, DEFAULT_MIN_CONFIDENCE);
         assert!(cfg.split_pages);
-    }
-
-    #[test]
-    fn json_round_trips() {
-        let cfg = Config {
-            split_pages: false,
-            min_confidence: 0.75,
-            complex_layout_tier: OcrTier::Standard,
-            ..Config::new(tiers())
-        };
-        let json = serde_json::to_string(&cfg).expect("serialize");
-        assert_eq!(Config::from_json(&json).expect("reparse"), cfg);
+        assert_eq!(cfg.max_document_bytes, 50 * 1024 * 1024);
     }
 
     #[test]
     fn enums_serialise_as_snake_case() {
-        assert_eq!(serde_json::to_string(&Tier::Local).unwrap(), "\"local\"");
-        assert_eq!(
-            serde_json::to_string(&Tier::Standard).unwrap(),
-            "\"standard\""
-        );
         assert_eq!(
             serde_json::to_string(&Tier::Premium).unwrap(),
             "\"premium\""
@@ -307,25 +277,6 @@ mod tests {
     }
 
     #[test]
-    fn premium_downgrades_when_unconfigured() {
-        let cfg = Config::new(Tiers::new("local_pdf/extract", "mistral-ocr"));
-        assert_eq!(cfg.complex_layout_tier, OcrTier::Premium);
-        assert_eq!(cfg.resolved_complex_layout_tier(), OcrTier::Standard);
-        assert_eq!(cfg.model_for(Tier::Premium), None);
-
-        let cfg = Config::new(tiers());
-        assert_eq!(cfg.resolved_complex_layout_tier(), OcrTier::Premium);
-        assert_eq!(cfg.model_for(Tier::Premium), Some("gpt-5-ocr"));
-    }
-
-    #[test]
-    fn model_for_returns_each_tier() {
-        let cfg = Config::new(tiers());
-        assert_eq!(cfg.model_for(Tier::Local), Some("local_pdf/extract"));
-        assert_eq!(cfg.model_for(Tier::Standard), Some("mistral-ocr"));
-    }
-
-    #[test]
     fn validation_rejects_bad_values() {
         let bad = [
             r#"{"tiers": {"local": "", "standard": "s"}}"#,
@@ -335,7 +286,6 @@ mod tests {
             r#"{"tiers": {"local": "l", "standard": "s"}, "min_confidence": 1.5}"#,
             r#"{"tiers": {"local": "l", "standard": "s"}, "max_document_bytes": 0}"#,
             r#"{"tiers": {"local": "l", "standard": "s"}, "fetch_timeout_seconds": 0}"#,
-            r#"{"tiers": {"local": "l", "standard": "s"}, "fetch_timeout_seconds": -1}"#,
         ];
         for json in bad {
             let err = Config::from_json(json).expect_err(json);

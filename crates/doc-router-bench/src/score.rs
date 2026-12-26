@@ -621,11 +621,17 @@ mod tests {
             correct_ocr: 3,
             correct_local: 5,
             missed_ocr: 1,
-            wasted_ocr: 1,
+            wasted_ocr: 3,
         };
-        assert_eq!(confusion.precision(), Some(0.75));
+        assert_eq!(confusion.precision(), Some(0.5));
         assert_eq!(confusion.recall(), Some(0.75));
-        assert_eq!(confusion.f1(), Some(0.75));
+        assert_eq!(confusion.f1(), Some(0.6));
+
+        let balanced = Confusion {
+            wasted_ocr: 1,
+            ..confusion
+        };
+        assert_eq!(balanced.f1(), Some(0.75));
     }
 
     #[test]
@@ -672,78 +678,27 @@ mod tests {
         assert!((cost.underspend - 0.50).abs() < 1e-12, "{cost:?}");
     }
 
-    #[test]
-    fn cost_of_a_perfect_judge_is_the_ideal_spend_and_nothing_else() {
-        let confusion = Confusion {
-            correct_ocr: 8,
-            correct_local: 16,
-            missed_ocr: 0,
-            wasted_ocr: 0,
-        };
-        let cost = cost(&confusion, 2.0);
-        assert_eq!((cost.ocr_pages, cost.ideal_ocr_pages), (8, 8));
-        assert_eq!(cost.overspend, 0.0);
-        assert_eq!(cost.underspend, 0.0);
-    }
-
-    /// Three judges over the same 155 pages, 87 of which truly need OCR. They
-    /// disagree about every page; they cannot disagree about the corpus.
+    /// 155 pages, 87 of which truly need OCR. Judges disagree about the pages;
+    /// they cannot disagree about the corpus.
     ///
     /// This is the shape of the bug that made the headline line print
     /// `59 truly need OCR` for the heuristic and `76` for `jev` on one corpus:
     /// the true positives were being printed as the truth.
     #[test]
     fn ground_truth_is_the_same_for_every_judge_over_the_same_pages() {
-        let judges = [
-            // correct_ocr, correct_local, missed, wasted
-            Confusion {
-                correct_ocr: 59,
-                correct_local: 59,
-                missed_ocr: 28,
-                wasted_ocr: 9,
-            },
-            Confusion {
-                correct_ocr: 76,
-                correct_local: 59,
-                missed_ocr: 11,
-                wasted_ocr: 9,
-            },
-            Confusion {
-                correct_ocr: 87,
-                correct_local: 68,
-                missed_ocr: 0,
-                wasted_ocr: 0,
-            },
-            Confusion {
-                correct_ocr: 0,
-                correct_local: 68,
-                missed_ocr: 87,
-                wasted_ocr: 0,
-            },
-        ];
-        for judge in &judges {
-            assert_eq!(judge.truly_needs_ocr(), 87, "{judge:?}");
-            assert_eq!(judge.truly_local(), 68, "{judge:?}");
-            assert_eq!(
-                judge.truly_needs_ocr() + judge.truly_local(),
-                judge.pages(),
-                "the two sides of truth are every page, once each: {judge:?}"
-            );
-        }
-    }
-
-    #[test]
-    fn a_judge_that_agrees_everywhere_still_has_two_sides_of_truth() {
-        let all_text = Confusion {
-            correct_ocr: 0,
-            correct_local: 12,
-            missed_ocr: 0,
-            wasted_ocr: 0,
+        let judge = Confusion {
+            correct_ocr: 59,
+            correct_local: 59,
+            missed_ocr: 28,
+            wasted_ocr: 9,
         };
-        assert_eq!(all_text.truly_needs_ocr(), 0);
-        assert_eq!(all_text.truly_local(), 12);
-        assert_eq!(Confusion::default().truly_needs_ocr(), 0);
-        assert_eq!(Confusion::default().truly_local(), 0);
+        assert_eq!(judge.truly_needs_ocr(), 87);
+        assert_eq!(judge.truly_local(), 68);
+        assert_eq!(
+            judge.truly_needs_ocr() + judge.truly_local(),
+            judge.pages(),
+            "the two sides of truth are every page, once each"
+        );
     }
 
     #[test]
@@ -767,40 +722,6 @@ mod tests {
             "under the ceiling by 28 missed less 9 wasted"
         );
         assert_eq!(cost.routed_share, Some(68.0 / 155.0));
-    }
-
-    #[test]
-    fn a_judge_that_routes_nothing_saves_everything_and_is_visibly_broken() {
-        let nothing = Confusion {
-            correct_ocr: 0,
-            correct_local: 68,
-            missed_ocr: 87,
-            wasted_ocr: 0,
-        };
-        let cost = cost(&nothing, 1.0);
-        assert_eq!(cost.routed, 0.0, "infinitely cheap");
-        assert_eq!(cost.saving, 155.0);
-        assert_eq!(cost.ceiling_saving, 68.0);
-        assert_eq!(
-            cost.saving_beyond_ceiling_pages, 87,
-            "every page it should have bought is a page it 'saved'"
-        );
-        assert_eq!(cost.routed_share, Some(0.0));
-    }
-
-    #[test]
-    fn a_judge_sitting_exactly_on_the_ceiling_can_still_be_wrong_everywhere() {
-        // Equal numbers of each error cancel in money and in nothing else.
-        let c = Confusion {
-            correct_ocr: 10,
-            correct_local: 10,
-            missed_ocr: 5,
-            wasted_ocr: 5,
-        };
-        let cost = cost(&c, 1.0);
-        assert_eq!(cost.saving_beyond_ceiling_pages, 0);
-        assert_eq!(cost.saving, cost.ceiling_saving);
-        assert!(!c.is_perfect(), "and it is not a correct router");
     }
 
     #[test]

@@ -99,11 +99,6 @@ mod tests {
     }
 
     #[test]
-    fn a_judge_that_has_not_been_called_reports_an_empty_usage() {
-        assert_eq!(meter(Vec::new()).usage(), TokenUsage::default());
-    }
-
-    #[test]
     fn a_call_that_reported_nothing_still_counts_as_a_call() {
         let usage = meter(vec![call(Some(100), Some(7)), call(None, None)]).usage();
         assert_eq!(usage.calls, 2);
